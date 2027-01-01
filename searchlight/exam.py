@@ -41,30 +41,38 @@ def one_mark(marks: list[int]) -> int:
     return min(counts, key=lambda mark: (-counts[mark], mark))
 
 
-def load(conn: psycopg.Connection, searches: Path, marks: Path, half: list[int]) -> None:
-    wanted = set(half)
-    with open(searches, encoding="utf-8", newline="") as file:
-        texts = {int(row["query_id"]): row["query"] for row in csv.DictReader(file, delimiter="\t")}
-    found = defaultdict(list)
-    with open(marks, encoding="utf-8", newline="") as file:
-        for row in csv.DictReader(file, delimiter="\t"):
-            if int(row["query_id"]) in wanted:
-                found[int(row["query_id"]), int(row["product_id"])].append(_MEANING[row["label"]])
-    conn.execute("TRUNCATE exam_searches, exam_marks")
-    with conn.cursor() as cursor:
-        with cursor.copy("COPY exam_searches (id, text) FROM STDIN") as copy:
-            for number in sorted(wanted):
-                copy.write_row((number, texts[number]))
-        with cursor.copy("COPY exam_marks (search, product, mark) FROM STDIN") as copy:
-            for (search, product), given in found.items():
-                copy.write_row((search, product, one_mark(given)))
-
-
 @dataclass(frozen=True)
 class Question:
     id: int
     text: str
     marks: dict[int, int]  # product -> mark
+
+
+def read(searches: Path, marks: Path, half: list[int]) -> list[Question]:
+    """One half of the exam, from the two downloaded files."""
+    wanted = set(half)
+    with open(searches, encoding="utf-8", newline="") as file:
+        texts = {int(row["query_id"]): row["query"] for row in csv.DictReader(file, delimiter="\t")}
+    found: dict[int, dict[int, list[int]]] = defaultdict(lambda: defaultdict(list))
+    with open(marks, encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file, delimiter="\t"):
+            if int(row["query_id"]) in wanted:
+                found[int(row["query_id"])][int(row["product_id"])].append(_MEANING[row["label"]])
+    return [Question(number, texts[number], {product: one_mark(given) for product, given in found[number].items()})
+            for number in sorted(wanted)]
+
+
+def load(conn: psycopg.Connection, asked: list[Question]) -> None:
+    """Save the practice half in the database. The secret half never goes there."""
+    conn.execute("TRUNCATE exam_searches, exam_marks")
+    with conn.cursor() as cursor:
+        with cursor.copy("COPY exam_searches (id, text) FROM STDIN") as copy:
+            for question in asked:
+                copy.write_row((question.id, question.text))
+        with cursor.copy("COPY exam_marks (search, product, mark) FROM STDIN") as copy:
+            for question in asked:
+                for product, mark in question.marks.items():
+                    copy.write_row((question.id, product, mark))
 
 
 def questions(conn: psycopg.Connection) -> list[Question]:

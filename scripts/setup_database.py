@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory() as name:
         searches = download(folder / "query.csv", *exam.SEARCHES)
         marks = download(folder / "label.csv", *exam.MARKS)
         with conn.transaction():
-            exam.load(conn, searches, marks, exam.HALVES["practice"])
+            exam.load(conn, exam.read(searches, marks, exam.HALVES["practice"]))
 conn.execute("ANALYZE")
 print(f"Ready: {count('products'):,} products, {count('words'):,} different words, {count('suggestions'):,} suggestions, "
       f"{count('exam_searches')} practice searches with {count('exam_marks'):,} marks.")

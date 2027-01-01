@@ -106,7 +106,7 @@ def small_exam(conn, tmp_path):
     searches.write_text("query_id\tquery\tquery_class\n1\toak chair\tChairs\n2\tpouffe\tOttomans\n9\tsecret\t\n")
     marks.write_text("id\tquery_id\tproduct_id\tlabel\n0\t1\t3\tExact\n1\t1\t4\tPartial\n2\t1\t4\tIrrelevant\n"
                      "3\t1\t4\tPartial\n4\t2\t2\tExact\n5\t9\t1\tExact\n")
-    exam.load(conn, searches, marks, half=[1, 2])
+    exam.load(conn, exam.read(searches, marks, half=[1, 2]))
     return exam.questions(conn)
 
 

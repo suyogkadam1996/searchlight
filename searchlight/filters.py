@@ -108,15 +108,24 @@ def count(conn: psycopg.Connection, products: list[int], most: int = 8) -> dict[
 _TYPED = re.compile(r"\b(" + "|".join(FACETS) + r")[:=](\"[^\"]+\"|\S+)", re.IGNORECASE)
 
 
-def from_text(conn: psycopg.Connection, text: str) -> tuple[str, dict[str, list[str]], list[str]]:
-    """'sofa color:gray material:"faux leather"' -> ('sofa', {'color': ['Gray'], ...}, [what wasn't understood])"""
+def understand(conn: psycopg.Connection, typed: Mapping[str, list[str]]) -> tuple[dict[str, list[str]], list[str]]:
+    """{'color': ['gra']} -> ({'color': ['Gray']}, []). Small letters and the beginning are enough."""
     chosen: dict[str, list[str]] = {}
     unknown = []
+    for facet, values in typed.items():
+        for value in values:
+            start = re.sub(r"([%_\\])", r"\\\1", value)
+            row = conn.execute("""
+                SELECT value FROM product_facets WHERE facet = %s AND value ILIKE %s
+                GROUP BY value ORDER BY lower(value) <> lower(%s), count(*) DESC LIMIT 1""",
+                (facet, f"{start}%", value)).fetchone() if value.strip() else None
+            chosen.setdefault(facet, []).append(row[0]) if row else unknown.append(f"{facet}:{value}")
+    return chosen, unknown
+
+
+def from_text(conn: psycopg.Connection, text: str) -> tuple[str, dict[str, list[str]], list[str]]:
+    """'sofa color:gray material:"faux leather"' -> ('sofa', {'color': ['Gray'], ...}, [what wasn't understood])"""
+    typed: dict[str, list[str]] = {}
     for facet, value in _TYPED.findall(text):
-        facet, value = facet.lower(), value.strip('"')
-        start = re.sub(r"([%_\\])", r"\\\1", value)
-        row = conn.execute("""
-            SELECT value FROM product_facets WHERE facet = %s AND value ILIKE %s
-            GROUP BY value ORDER BY count(*) DESC LIMIT 1""", (facet, f"{start}%")).fetchone()
-        chosen.setdefault(facet, []).append(row[0]) if row else unknown.append(f"{facet}:{value}")
-    return " ".join(_TYPED.sub(" ", text).split()), chosen, unknown
+        typed.setdefault(facet.lower(), []).append(value.strip('"'))
+    return " ".join(_TYPED.sub(" ", text).split()), *understand(conn, typed)

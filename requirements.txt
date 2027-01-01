@@ -4,5 +4,10 @@ psycopg[binary]==3.3.11
 snowballstemmer==3.2.1
 # Runs the small AI model that turns a text into numbers, on our own computer.
 fastembed==0.10.1
+# The door for other programs (scripts/api.py).
+fastapi==0.168.5
+uvicorn==0.58.0
+psycopg-pool==3.3.4
 # Tests
+httpx==0.29.0
 pytest==9.2.0

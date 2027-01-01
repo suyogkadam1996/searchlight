@@ -4,7 +4,7 @@ Product search for an online shop, by words and by meaning, with measured qualit
 
 Built for **OakRoom Furniture**, a fictional shop. The 42,994 products and 480 example searches are real and come from [WANDS](https://github.com/wayfair/WANDS) by Wayfair.
 
-> **In development.** The search itself is complete. Next: the final exam with the secret searches, then a web app.
+> **In development.** The search is complete. Next: a web app.
 
 ## What it does today
 
@@ -18,6 +18,7 @@ Built for **OakRoom Furniture**, a fictional shop. The 42,994 products and 480 e
 - **Finds exactly one product** for an article number such as `OR-09969`.
 - **Names words that no product has,** so nobody wonders why nothing fits.
 - **Shows what the shop sells,** department by department.
+- **Answers other programs** through a small read-only API.
 
 ## Results so far
 
@@ -43,6 +44,7 @@ python scripts/build_meanings.py     # turns every product into numbers, 10 to 2
 python scripts/shop.py               # what does the shop sell?
 python scripts/search.py             # search, for example: sofa color:gray material:leather
 python scripts/measure.py            # how good is it?
+python scripts/api.py                # the door for other programs, with a page to try it
 ```
 
 In Google Cloud Shell, `bash scripts/cloud_shell.sh` sets up everything, including the database.
@@ -51,7 +53,7 @@ In Google Cloud Shell, `bash scripts/cloud_shell.sh` sets up everything, includi
 
 | Folder | What is inside |
 |---|---|
-| `searchlight/` | The program: words, catalogue, index, meaning, together, second look, spelling, suggestions, filters, exam; `shop.py` brings it all together |
+| `searchlight/` | The program: words, catalogue, index, meaning, together, second look, spelling, suggestions, filters, exam; `shop.py` brings it all together, `api.py` opens it for other programs |
 | `scripts/` | Commands to set up, look around, search and measure |
 | `db/` | The tables |
 | `data/exam/` | The two halves of the exam, and the results |

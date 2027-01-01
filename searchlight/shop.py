@@ -22,11 +22,12 @@ from searchlight.words import plain
 
 
 class Shop:
-    def __init__(self, conn: psycopg.Connection, model: Model | None = None, judge: Judge | None = None):
+    def __init__(self, conn: psycopg.Connection, model: Model | None = None, judge: Judge | None = None,
+                 speller: Speller | None = None):
         """Without a model, it still searches by words: a worse result beats no result.
         With a judge, the best products get a second look. Off until the final exam (ADR 0005)."""
         self.conn, self.model, self.judge = conn, model, judge
-        self._speller = Speller.load(conn)
+        self.speller = speller or Speller.load(conn)  # loading takes a moment, so it can be shared
 
     def search(self, text: str, limit: int = 10, filters: Mapping[str, list[str]] | None = None,
                as_typed: bool = False) -> Answer:
@@ -36,7 +37,7 @@ class Shop:
             return exact
         # 2. Typing mistakes.
         typed = " ".join(text.lower().split())
-        wanted = typed if as_typed else self._speller.correct(typed)
+        wanted = typed if as_typed else self.speller.correct(typed)
         # 3. Filters.
         allowed = filtering.allowed(self.conn, filters or {})
         if allowed == []:
@@ -52,7 +53,7 @@ class Shop:
         return replace(answer, corrected=wanted) if not as_typed and wanted != plain(typed) else answer
 
     def suggest(self, typed: str, limit: int = 8) -> list[tuple[str, int]]:
-        return suggest(self.conn, typed, self._speller, limit)
+        return suggest(self.conn, typed, self.speller, limit)
 
     def filters(self, answer: Answer) -> dict[str, list[tuple[str, int]]]:
         """Which filters make sense for this answer, with the number of products for each."""
