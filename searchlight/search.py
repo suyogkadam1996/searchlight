@@ -52,7 +52,7 @@ def by_words(conn: psycopg.Connection, text: str, limit: int = 10) -> Answer:
     known = {word for word, in conn.execute("SELECT word FROM words WHERE word = ANY(%s)", (words,))}
     rows = conn.execute("""
         WITH best AS (
-            SELECT place.product, sum(place.points) AS score, jsonb_object_agg(word, place.points) AS why,
+            SELECT place.product, round(sum(place.points)::numeric, 3) AS score, jsonb_object_agg(word, place.points) AS why,
                    count(*) OVER () AS found
             FROM words, unnest(words.products, words.points) AS place (product, points)
             WHERE word = ANY(%s)
@@ -63,8 +63,22 @@ def by_words(conn: psycopg.Connection, text: str, limit: int = 10) -> Answer:
         FROM best JOIN products ON id = best.product
         ORDER BY score DESC, id""", (words, limit)).fetchall()
     return Answer(
-        hits=[Hit(*row[:4], why={typed.get(word, word): points for word, points in row[4].items()})
+        hits=[Hit(*row[:3], score=float(row[3]), why={typed.get(word, word): points for word, points in row[4].items()})
               for row in rows],
         found=rows[0][5] if rows else 0,
         unknown=[typed.get(word, word) for word in words if word not in known],
     )
+
+
+def every_word(conn: psycopg.Connection, text: str, limit: int = 10) -> Answer:
+    """What a very simple search does: every word must be there, and there are no points.
+
+    Not used in the shop. It is the yardstick: each better search must beat it.
+    """
+    words = list(dict.fromkeys(to_words(text)))
+    rows = conn.execute("""
+        SELECT id, name, kind, count(*) OVER ()
+        FROM (SELECT unnest(products) AS product FROM words WHERE word = ANY(%s)) AS place
+        JOIN products ON id = place.product
+        GROUP BY id HAVING count(*) = %s ORDER BY id LIMIT %s""", (words, len(words), limit)).fetchall()
+    return Answer([Hit(*row[:3], score=0, why={}) for row in rows], rows[0][3] if rows else 0)

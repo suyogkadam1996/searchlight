@@ -4,7 +4,7 @@ Product search for an online shop, by words and by meaning, with measured qualit
 
 Built for **OakRoom Furniture**, a fictional shop. The 42,994 products and 480 example searches are real and come from [WANDS](https://github.com/wayfair/WANDS) by Wayfair.
 
-> **In development.** Searching by words works. Next: measuring the quality, then searching by meaning.
+> **In development.** Searching by words works and is measured. Next: searching by meaning.
 
 ## What it does today
 
@@ -14,15 +14,27 @@ Built for **OakRoom Furniture**, a fictional shop. The 42,994 products and 480 e
 - **Names words that no product has,** so nobody wonders why nothing fits.
 - **Shows what the shop sells,** department by department.
 
+## Results so far
+
+240 real searches, marked by people. Every mark is out of 100 and looks at the first ten products. Another 240 searches stay secret until the end.
+
+| Way of searching | Best products on top (NDCG) | Right products found (recall) | At least one right product |
+|---|---|---|---|
+| Simple: every word must be there | 34.0 | 37.7 | 63.1 |
+| By words, with points (BM25) | **72.1** | **62.3** | **85.2** |
+
+How we measure, and what the marks can't tell: [ADR 0002](docs/decisions/0002-the-exam.md).
+
 ## Run it yourself
 
 You need Python 3.12 and a PostgreSQL database, with its address in `DATABASE_URL`.
 
 ```bash
 pip install -r requirements.txt
-python scripts/setup_database.py     # downloads the catalogue (90 MB) and builds the index
+python scripts/setup_database.py     # downloads catalogue and exam (96 MB), builds the index
 python scripts/shop.py               # what does the shop sell?
 python scripts/search.py             # search
+python scripts/measure.py            # how good is it?
 ```
 
 In Google Cloud Shell, `bash scripts/cloud_shell.sh` sets up everything, including the database.
@@ -31,9 +43,10 @@ In Google Cloud Shell, `bash scripts/cloud_shell.sh` sets up everything, includi
 
 | Folder | What is inside |
 |---|---|
-| `searchlight/` | The program: words, catalogue, index, search |
-| `scripts/` | Commands to set up, look around and search |
+| `searchlight/` | The program: words, catalogue, index, search, exam |
+| `scripts/` | Commands to set up, look around, search and measure |
 | `db/` | The tables |
+| `data/exam/` | The two halves of the exam, and the results |
 | `tests/` | Automatic tests with a tiny made-up shop |
 | `docs/` | [Customer brief](docs/customer-brief.md) and [decisions](docs/decisions/) |
 

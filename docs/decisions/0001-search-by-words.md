@@ -16,8 +16,8 @@ in the product's text found nothing for 122 of the 480 example searches.
    points. PostgreSQL's built-in ranking doesn't know how rare a word is. OpenSearch does, but it is a
    second server with its own memory, for a catalogue of 43,000 products.
 3. **The points are calculated when the index is built,** not while somebody waits.
-4. **The name counts three times,** the kind of product twice, everything else once. This is common sense
-   and will be measured.
+4. **The name counts three times,** the kind of product twice, everything else once. This was common
+   sense; [ADR 0002](0002-the-exam.md) measured it.
 5. **"mattress : no" is left out.** The catalogue lists what a product does not have. Keeping the word
    would show beds without a mattress to somebody who wants a mattress.
 6. **An article number (OR-00123) skips the search** and gives exactly this product.

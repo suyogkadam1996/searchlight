@@ -14,8 +14,8 @@ from pathlib import Path
 import psycopg
 
 # One exact version, so the numbers we measure can be repeated by anybody.
-SOURCE = ("https://raw.githubusercontent.com/wayfair/WANDS/"
-          "3b74dcf4ba29ab8ff3e6a50b5b09fc627cb882b5/dataset/product.csv")
+FOLDER = "https://raw.githubusercontent.com/wayfair/WANDS/3b74dcf4ba29ab8ff3e6a50b5b09fc627cb882b5/dataset/"
+SOURCE = FOLDER + "product.csv"
 FINGERPRINT = "d993926254572e6eba96c8fd87cc549a17fb91ad3748308036eee4cf92b10ac6"
 TABLES = Path(__file__).resolve().parent.parent / "db"
 
@@ -34,7 +34,7 @@ class Product:
 
 
 def download(target: Path, source: str = SOURCE, fingerprint: str = FINGERPRINT) -> None:
-    """Get the file (90 MB), and make sure it is exactly the one we expect."""
+    """Get a file, and make sure it is exactly the one we expect."""
     seen = hashlib.sha256()
     with urllib.request.urlopen(source, timeout=60) as answer, open(target, "wb") as file:
         while piece := answer.read(1 << 20):
@@ -42,7 +42,7 @@ def download(target: Path, source: str = SOURCE, fingerprint: str = FINGERPRINT)
             file.write(piece)
     if seen.hexdigest() != fingerprint:
         target.unlink()
-        raise ValueError("The downloaded catalogue is incomplete or was changed.")
+        raise ValueError("The downloaded file is incomplete or was changed.")
 
 
 def useful_features(text: str) -> str:
