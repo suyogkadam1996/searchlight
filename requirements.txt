@@ -1,0 +1,6 @@
+# Exact versions on purpose: a new release is only used after we choose it.
+psycopg[binary]==3.3.11
+# Brings a word back to its stem: "chairs" and "chair" become the same word.
+snowballstemmer==3.2.1
+# Tests
+pytest==9.2.0
