@@ -5,6 +5,7 @@
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from uuid import uuid4
@@ -63,8 +64,9 @@ def plain(text: str) -> str:
 
 
 def nice(name: str) -> str:
-    """The catalogue writes everything in small letters, with spaces before commas."""
+    """The catalogue writes everything in small letters, with spaces before commas: "it ' s soft , warm"."""
     name = name.replace(" ,", ",").replace(" .", ".").replace(" ''", '"')
+    name = re.sub(r"\s+(['’])\s*(s|t|re|ll|ve|d|m)\b", r"\1\2", name)
     return plain(name[:1].upper() + name[1:])
 
 

@@ -6,7 +6,7 @@ Built for **OakRoom Furniture**, a fictional shop. The 42,994 products and 480 t
 
 ## Try it in 1 minute
 
-The live demo is being set up.
+**Live demo: https://searchlight-oakroom.streamlit.app** (after a quiet time, it needs a minute or two to wake up)
 
 1. Click **Sign in as Clara** (customer) and try **bed for my puppy** or **pouffe**, or look at what the shop sells and type your own words.
 2. Make a typing mistake, for example **ligth bulb**, and choose a filter on the left.
