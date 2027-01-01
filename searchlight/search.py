@@ -1,4 +1,4 @@
-"""Search by words, and by meaning."""
+"""Search by words, by meaning, and by both together."""
 
 import re
 from dataclasses import dataclass, field
@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 import psycopg
 
 from searchlight.meaning import RECIPE, Model, as_text
+from searchlight.together import DEPTH, add_up
 from searchlight.words import to_words
 
 # The shop's own article number: OR-00123
@@ -23,6 +24,7 @@ class Hit:
     kind: str
     score: float
     why: dict[str, float]  # the words that were found, and the points for each
+    places: dict[str, int] = field(default_factory=dict)  # together: on which place each way had it
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,13 @@ class Answer:
     hits: list[Hit] = field(default_factory=list)
     found: int = 0                                     # all products with at least one of the words
     unknown: list[str] = field(default_factory=list)   # words that are in no product at all
+
+
+def search(conn: psycopg.Connection, model: Model | None, text: str, limit: int = 10) -> Answer:
+    """What the shop uses. Without a model, it still searches by words: a worse result beats no result."""
+    if (exact := by_number(conn, text)) is not None:
+        return exact
+    return together(conn, model, text, limit) if model else by_words(conn, text, limit)
 
 
 def by_number(conn: psycopg.Connection, text: str) -> Answer | None:
@@ -93,6 +102,21 @@ def by_meaning(conn: psycopg.Connection, model: Model, text: str, limit: int = 1
         ORDER BY distance, id""",
         {"question": as_text(model.question(text)), "recipe": recipe, "limit": limit}).fetchall()
     return Answer([Hit(*row, why={}) for row in rows], len(rows))
+
+
+def together(conn: psycopg.Connection, model: Model, text: str, limit: int = 10) -> Answer:
+    """Ask both ways, and make one list out of two."""
+    answers = {"words": by_words(conn, text, DEPTH), "meaning": by_meaning(conn, model, text, DEPTH)}
+    hits = {hit.id: hit for answer in answers.values() for hit in answer.hits}
+    lists = {way: [hit.id for hit in answer.hits] for way, answer in answers.items()}
+    best = add_up(lists)
+    return Answer(
+        hits=[Hit(product, hits[product].name, hits[product].kind, score, why={},
+                  places={way: shown.index(product) + 1 for way, shown in lists.items() if product in shown})
+              for product, score in best[:limit]],
+        found=len(best),
+        unknown=answers["words"].unknown,
+    )
 
 
 def every_word(conn: psycopg.Connection, text: str, limit: int = 10) -> Answer:

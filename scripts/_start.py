@@ -61,4 +61,5 @@ def load_model(**options):
 def need_meanings(conn, *recipes: str) -> None:
     from searchlight import meaning
     if not all(meaning.ready(conn, recipe) for recipe in recipes or [meaning.RECIPE]):
-        sys.exit("The meanings aren't complete yet. Type: python scripts/build_meanings.py")
+        every = " --all" if recipes else ""
+        sys.exit(f"The meanings aren't complete yet. Type: python scripts/build_meanings.py{every}")

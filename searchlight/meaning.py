@@ -40,9 +40,10 @@ class Model(Protocol):
 class BgeSmall:
     name = MODEL
     # The makers suggest putting this in front of a question, and say it matters little in this version.
+    # We measured it: 7 points better (ADR 0003).
     HINT = "Represent this sentence for searching relevant passages: "
 
-    def __init__(self, hint: bool = False, folder: str | None = None):
+    def __init__(self, hint: bool = True, folder: str | None = None):
         # Loaded only when needed: this takes a second, and searching by words doesn't need it.
         from fastembed import TextEmbedding
         MODELS.mkdir(parents=True, exist_ok=True)

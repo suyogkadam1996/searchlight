@@ -1,27 +1,31 @@
 """Give our search a mark, with the practice half of the exam.
 
     python scripts/measure.py                               the marks for every way of searching
-    python scripts/measure.py --duel                        where words win, and where meaning wins
+    python scripts/measure.py --duel                        where both together win and lose against words
+    python scripts/measure.py --duel words meaning          the same for two other ways
     python scripts/measure.py --worst                       the 15 searches with the worst marks
     python scripts/measure.py --look "enclosed shoe rack"   one search, with what people said
 """
 
 import sys
+import time
 from functools import cache
 from pathlib import Path
 
 from _start import connect_to_shop, load_model, need_meanings
 
 from searchlight import exam
-from searchlight.search import by_meaning, by_words, every_word
+from searchlight.search import by_meaning, by_words, every_word, together
 
 # Every new way of searching gets a line here and must show that it is better.
 WAYS = {
     "simple": ("Simple: every word must be there", lambda text, limit: every_word(conn, text, limit)),
     "words": ("By words, with points (BM25)", lambda text, limit: by_words(conn, text, limit)),
     "meaning": ("By meaning", lambda text, limit: by_meaning(conn, model, text, limit)),
+    "together": ("Both together", lambda text, limit: together(conn, model, text, limit)),
 }
-NEWEST = "meaning"
+NEWEST = "together"
+COMPARE = [("meaning", "words"), ("together", "words"), ("together", "meaning")]
 SAVED = Path(__file__).resolve().parent.parent / "data/exam/practice"
 
 GREEN, RED, YELLOW, GREY, BOLD, END = (
@@ -35,10 +39,20 @@ if not asked:
     sys.exit("The exam isn't loaded yet. Type: python scripts/setup_database.py")
 
 
+times: dict[str, list[float]] = {}
+
+
 @cache
 def ask(way: str) -> list[exam.Result]:
-    search = WAYS[way][1]
-    return exam.measure(asked, lambda text: [hit.id for hit in search(text, exam.DEEP).hits])
+    times[way] = []
+
+    def search(text: str) -> list[int]:
+        start = time.perf_counter()
+        hits = WAYS[way][1](text, exam.DEEP).hits
+        times[way].append((time.perf_counter() - start) * 1000)
+        return [hit.id for hit in hits]
+
+    return exam.measure(asked, search)
 
 
 def look(text: str) -> None:
@@ -49,7 +63,7 @@ def look(text: str) -> None:
              exam.WRONG: f"{RED}wrong    {END}", None: f"{GREY}not known{END}"}
     right = sum(mark == exam.RIGHT for mark in question.marks.values())
     print(f"\n{BOLD}{question.text}{END}   (the shop has {right} right products)")
-    for way in ("words", "meaning"):
+    for way in ("words", "meaning", "together"):
         title, search = WAYS[way]
         hits = search(question.text, exam.FIRST).hits
         order = exam.judge(question, [hit.id for hit in hits]).order
@@ -67,19 +81,19 @@ def worst(number: int = 15) -> None:
     print('\nLook at one:  python scripts/measure.py --look "..."')
 
 
-def duel(number: int = 8) -> None:
+def duel(old: str, new: str, number: int = 8) -> None:
     texts = {q.id: q.text for q in asked}
-    words = {r.search: r.order for r in ask("words")}
-    pairs = [(r.order - words[r.search], words[r.search], r.order, texts[r.search])
-             for r in ask("meaning") if r.order is not None]
+    before = {r.search: r.order for r in ask(old)}
+    pairs = [(r.order - before[r.search], before[r.search], r.order, texts[r.search])
+             for r in ask(new) if r.order is not None]
     ahead, behind = (sum(sign * gap > 0.1 for gap, *_ in pairs) for sign in (1, -1))
-    print(f"\n{len(pairs)} searches. Meaning is clearly better in {ahead}, words in {behind}, "
+    print(f'\n{len(pairs)} searches. "{new}" is clearly better in {ahead}, "{old}" in {behind}, '
           f"about the same in {len(pairs) - ahead - behind}.")
-    for title, chosen in (("MEANING WINS", sorted(pairs, key=lambda p: (-p[0], p[3]))),
-                          ("WORDS WIN", sorted(pairs, key=lambda p: (p[0], p[3])))):
-        print(f"\n{BOLD}{title}{END}\n{'words':>6}{'meaning':>9}   search")
-        for _, before, after, text in chosen[:number]:
-            print(f"{before * 100:>6.0f}{after * 100:>9.0f}   {text}")
+    for winner, chosen in ((new, sorted(pairs, key=lambda p: (-p[0], p[3]))),
+                           (old, sorted(pairs, key=lambda p: (p[0], p[3])))):
+        print(f"\n{BOLD}{winner.upper()} WINS{END}\n{old:>9}{new:>10}   search")
+        for _, first, second, text in chosen[:number]:
+            print(f"{first * 100:>9.0f}{second * 100:>10.0f}   {text}")
     print('\nLook at one:  python scripts/measure.py --look "..."')
 
 
@@ -102,11 +116,12 @@ not known     products among the first 10 that nobody has marked; they count as 
 known only    like "order", but products that nobody has marked are skipped
 ±             with other searches, the mark would probably be this much higher or lower
 """)
-    ways = list(WAYS)
-    for old, new in zip(ways, ways[1:]):
+    for new, old in COMPARE:
         change = exam.difference(ask(new), ask(old))
         verdict = "a real difference" if abs(change.value) > change.margin else "could be pure luck"
         print(f'{BOLD}"{new}" compared with "{old}": order {change.value:+.1f} ±{change.margin:.1f}, {verdict}{END}')
+    taken = sorted(times[NEWEST])
+    print(f'\nTime for one search with "{NEWEST}": {taken[len(taken) // 2]:.0f} ms in the middle, {taken[-1]:.0f} ms at most.')
 
 
 if "--look" in sys.argv:
@@ -114,6 +129,9 @@ if "--look" in sys.argv:
 elif "--worst" in sys.argv:
     worst()
 elif "--duel" in sys.argv:
-    duel()
+    chosen = sys.argv[sys.argv.index("--duel") + 1:] or ["words", "together"]
+    if len(chosen) != 2 or not set(chosen) <= set(WAYS):
+        sys.exit(f"Name two of: {', '.join(WAYS)}")
+    duel(*chosen)
 else:
     marks()
