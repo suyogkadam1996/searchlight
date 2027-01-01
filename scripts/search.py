@@ -4,13 +4,14 @@
     python scripts/search.py laundry hamper        one search
     python scripts/search.py --own                 all searches in data/own_searches.txt
     add --compare to see words and meaning alone, next to both together
+    add --judge to give the best 30 products a second look (slower)
     add --why to see the points for each word
 """
 
 import sys
 from pathlib import Path
 
-from _start import connect_to_shop, load_model
+from _start import connect_to_shop, load_judge, load_model
 
 from searchlight import meaning
 from searchlight.search import Answer, Hit, article_number, by_meaning, by_number, by_words, search
@@ -24,7 +25,8 @@ OWN = Path(__file__).resolve().parent.parent / "data/own_searches.txt"
 
 def origin(hit: Hit) -> str:
     """'words 3, meaning 1': the place on each of the two lists."""
-    return ", ".join(f"{way} {hit.places[way]}" if way in hit.places else f"{way} -" for way in ("words", "meaning"))
+    before = f"before {hit.before}, " if hit.before else ""
+    return before + ", ".join(f"{way} {hit.places[way]}" if way in hit.places else f"{way} -" for way in ("words", "meaning"))
 
 
 def show_list(title: str, color: str, answer: Answer) -> None:
@@ -42,10 +44,12 @@ def show_list(title: str, color: str, answer: Answer) -> None:
 
 
 def show(text: str) -> None:
-    title = "BOTH TOGETHER" if model else "BY WORDS"
+    title = "BY WORDS" if not model else "BOTH, AND A SECOND LOOK" if judge else "BOTH TOGETHER"
     if by_number(conn, text) is not None:
         title = "ARTICLE NUMBER"
-    show_list(title, PINK, search(conn, model, text, SHOWN))
+    show_list(title, PINK, search(conn, model, text, SHOWN, judge))
+    if compare and judge and title != "ARTICLE NUMBER":
+        show_list("both together, without the second look", PINK, search(conn, model, text, SHOWN))
     if (compare or why) and title != "ARTICLE NUMBER" and model:
         show_list("only by words", GREEN, by_words(conn, text, SHOWN))
         if compare:
@@ -59,6 +63,7 @@ conn = connect_to_shop()
 model = load_model() if meaning.ready(conn) else None
 if not model:
     print(f"{YELLOW}Only by words, because the meanings aren't complete. Type: python scripts/build_meanings.py{END}\n")
+judge = load_judge() if "--judge" in sys.argv and model else None
 if "--own" in sys.argv:
     for text in filter(None, OWN.read_text().splitlines()):
         print(f"{BOLD}=== {text}{END}")
@@ -69,6 +74,10 @@ else:
     print("Type what you are looking for. Only Enter = stop.\n")
     try:
         while text := input("Search: ").strip():
+            if text.startswith(("python ", "bash ", "git ", "cd ")):
+                print(f"{YELLOW}This looks like a command, not a product. Press only Enter to leave the search, "
+                      f"then paste it again.{END}\n")
+                continue
             show(text)
     except (EOFError, KeyboardInterrupt):
         print()

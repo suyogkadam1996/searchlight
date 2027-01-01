@@ -4,7 +4,7 @@ Product search for an online shop, by words and by meaning, with measured qualit
 
 Built for **OakRoom Furniture**, a fictional shop. The 42,994 products and 480 example searches are real and come from [WANDS](https://github.com/wayfair/WANDS) by Wayfair.
 
-> **In development.** Searching by words, by meaning and by both together works. The marks for both together are being taken.
+> **In development.** Searching by words, by meaning and by both together works and is measured. Being tested: a second, more careful look at the best results.
 
 ## What it does today
 
@@ -23,7 +23,9 @@ Built for **OakRoom Furniture**, a fictional shop. The 42,994 products and 480 e
 | Way of searching | Best products on top (NDCG) | Right products found (recall) | At least one right product |
 |---|---|---|---|
 | Simple: every word must be there | 34.0 | 37.7 | 63.1 |
-| By words, with points (BM25) | **72.1** | **62.3** | **85.2** |
+| By words, with points (BM25) | 72.1 | 62.3 | 85.2 |
+| By meaning (BGE small) | 72.9 | 57.7 | 82.8 |
+| **Both together** | **76.5** | **63.9** | **88.2** |
 
 How we measure, and what the marks can't tell: [ADR 0002](docs/decisions/0002-the-exam.md).
 
@@ -46,7 +48,7 @@ In Google Cloud Shell, `bash scripts/cloud_shell.sh` sets up everything, includi
 
 | Folder | What is inside |
 |---|---|
-| `searchlight/` | The program: words, catalogue, index, meaning, together, search, exam |
+| `searchlight/` | The program: words, catalogue, index, meaning, together, second look, search, exam |
 | `scripts/` | Commands to set up, look around, search and measure |
 | `db/` | The tables |
 | `data/exam/` | The two halves of the exam, and the results |

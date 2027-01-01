@@ -46,16 +46,29 @@ def _quiet():
         os.close(nowhere)
 
 
-def load_model(**options):
-    """The model that turns texts into numbers."""
-    from searchlight.meaning import MODELS, BgeSmall
-    if not any(MODELS.rglob("*.onnx")):
-        print("Downloading the model (67 MB), only this first time ...", flush=True)
+def _load(load, name: str, size: int):
+    from searchlight.meaning import MODELS
+    # The library stores "Xenova/some-model" in a folder whose name contains "some-model".
+    if not any(name in str(file) for file in MODELS.rglob("*.onnx")):
+        print(f"Downloading a model ({size} MB), only this first time ...", flush=True)
     try:
         with _quiet():
-            return BgeSmall(folder=os.environ.get("SEARCHLIGHT_MODEL_FOLDER"), **options)
+            return load()
     except Exception as problem:  # the library raises many different kinds
         sys.exit(f"The model can't be loaded: {problem}\nIs the internet working? Try again in a minute.")
+
+
+def load_model(**options):
+    """The model that turns texts into numbers."""
+    from searchlight.meaning import BgeSmall
+    return _load(lambda: BgeSmall(folder=os.environ.get("SEARCHLIGHT_MODEL_FOLDER"), **options), "bge-small-en-v1.5", 67)
+
+
+def load_judge(model: str | None = None, size: int = 80):
+    """The model for the second look."""
+    from searchlight.second_look import MODEL, MiniJudge
+    name = model or MODEL
+    return _load(lambda: MiniJudge(name, folder=os.environ.get("SEARCHLIGHT_JUDGE_FOLDER")), name.split("/")[1], size)
 
 
 def need_meanings(conn, *recipes: str) -> None:

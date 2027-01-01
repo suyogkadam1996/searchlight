@@ -1,8 +1,8 @@
 """Give our search a mark, with the practice half of the exam.
 
     python scripts/measure.py                               the marks for every way of searching
-    python scripts/measure.py --duel                        where both together win and lose against words
-    python scripts/measure.py --duel words meaning          the same for two other ways
+    python scripts/measure.py --duel                        where the second look helps, and where it does harm
+    python scripts/measure.py --duel words together         the same for two other ways
     python scripts/measure.py --worst                       the 15 searches with the worst marks
     python scripts/measure.py --look "enclosed shoe rack"   one search, with what people said
 """
@@ -12,10 +12,10 @@ import time
 from functools import cache
 from pathlib import Path
 
-from _start import connect_to_shop, load_model, need_meanings
+from _start import connect_to_shop, load_judge, load_model, need_meanings
 
 from searchlight import exam
-from searchlight.search import by_meaning, by_words, every_word, together
+from searchlight.search import by_meaning, by_words, every_word, second_look, together
 
 # Every new way of searching gets a line here and must show that it is better.
 WAYS = {
@@ -23,9 +23,10 @@ WAYS = {
     "words": ("By words, with points (BM25)", lambda text, limit: by_words(conn, text, limit)),
     "meaning": ("By meaning", lambda text, limit: by_meaning(conn, model, text, limit)),
     "together": ("Both together", lambda text, limit: together(conn, model, text, limit)),
+    "second": ("Both, and a second look", lambda text, limit: second_look(conn, model, judge, text, limit)),
 }
-NEWEST = "together"
-COMPARE = [("meaning", "words"), ("together", "words"), ("together", "meaning")]
+NEWEST = "second"
+COMPARE = [("meaning", "words"), ("together", "words"), ("second", "together"), ("second", "words")]
 SAVED = Path(__file__).resolve().parent.parent / "data/exam/practice"
 
 GREEN, RED, YELLOW, GREY, BOLD, END = (
@@ -33,7 +34,7 @@ GREEN, RED, YELLOW, GREY, BOLD, END = (
 
 conn = connect_to_shop()
 need_meanings(conn)
-model = load_model()
+model, judge = load_model(), load_judge()
 asked = exam.questions(conn)
 if not asked:
     sys.exit("The exam isn't loaded yet. Type: python scripts/setup_database.py")
@@ -63,7 +64,7 @@ def look(text: str) -> None:
              exam.WRONG: f"{RED}wrong    {END}", None: f"{GREY}not known{END}"}
     right = sum(mark == exam.RIGHT for mark in question.marks.values())
     print(f"\n{BOLD}{question.text}{END}   (the shop has {right} right products)")
-    for way in ("words", "meaning", "together"):
+    for way in ("words", "meaning", "together", "second"):
         title, search = WAYS[way]
         hits = search(question.text, exam.FIRST).hits
         order = exam.judge(question, [hit.id for hit in hits]).order
@@ -101,6 +102,8 @@ def marks() -> None:
     print(f"\n{len(asked)} practice searches. Every mark is out of 100.\n")
     print(f"{'':<34}{'order':>10}{'right ones':>12}{'at least one':>14}{'not known':>11}{'known only':>12}")
     for way, (title, _) in WAYS.items():
+        if sys.stdout.isatty():
+            print(f"{title} ...", end="\r", flush=True)
         results = ask(way)
         exam.save(results, SAVED / f"{way}.json")
         order, found, any_right, known = (
@@ -120,8 +123,10 @@ known only    like "order", but products that nobody has marked are skipped
         change = exam.difference(ask(new), ask(old))
         verdict = "a real difference" if abs(change.value) > change.margin else "could be pure luck"
         print(f'{BOLD}"{new}" compared with "{old}": order {change.value:+.1f} ±{change.margin:.1f}, {verdict}{END}')
-    taken = sorted(times[NEWEST])
-    print(f'\nTime for one search with "{NEWEST}": {taken[len(taken) // 2]:.0f} ms in the middle, {taken[-1]:.0f} ms at most.')
+    print()
+    for way in ("words", "together", "second"):
+        taken = sorted(times[way])
+        print(f'Time for one search, "{way}": {taken[len(taken) // 2]:.0f} ms in the middle, {taken[-1]:.0f} ms at most')
 
 
 if "--look" in sys.argv:
@@ -129,7 +134,7 @@ if "--look" in sys.argv:
 elif "--worst" in sys.argv:
     worst()
 elif "--duel" in sys.argv:
-    chosen = sys.argv[sys.argv.index("--duel") + 1:] or ["words", "together"]
+    chosen = sys.argv[sys.argv.index("--duel") + 1:] or ["together", "second"]
     if len(chosen) != 2 or not set(chosen) <= set(WAYS):
         sys.exit(f"Name two of: {', '.join(WAYS)}")
     duel(*chosen)

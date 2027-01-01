@@ -1,11 +1,12 @@
 """Search by words, by meaning, and by both together."""
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import psycopg
 
 from searchlight.meaning import RECIPE, Model, as_text
+from searchlight.second_look import LOOKED_AT, Judge, look_again
 from searchlight.together import DEPTH, add_up
 from searchlight.words import to_words
 
@@ -25,6 +26,7 @@ class Hit:
     score: float
     why: dict[str, float]  # the words that were found, and the points for each
     places: dict[str, int] = field(default_factory=dict)  # together: on which place each way had it
+    before: int | None = None  # second look: the place before the judge read it
 
 
 @dataclass(frozen=True)
@@ -34,11 +36,22 @@ class Answer:
     unknown: list[str] = field(default_factory=list)   # words that are in no product at all
 
 
-def search(conn: psycopg.Connection, model: Model | None, text: str, limit: int = 10) -> Answer:
-    """What the shop uses. Without a model, it still searches by words: a worse result beats no result."""
+def search(conn: psycopg.Connection, model: Model | None, text: str, limit: int = 10,
+           judge: Judge | None = None) -> Answer:
+    """What the shop uses. Without a model, it still searches by words: a worse result beats no result.
+
+    With a judge, the best products get a second look. Off until the exam shows that it helps (ADR 0005).
+    """
     if (exact := by_number(conn, text)) is not None:
         return exact
-    return together(conn, model, text, limit) if model else by_words(conn, text, limit)
+    if not model:
+        return by_words(conn, text, limit)
+    return second_look(conn, model, judge, text, limit) if judge else together(conn, model, text, limit)
+
+
+def second_look(conn: psycopg.Connection, model: Model, judge: Judge, text: str, limit: int = 10) -> Answer:
+    answer = together(conn, model, text, max(limit, LOOKED_AT))
+    return replace(answer, hits=look_again(conn, judge, text, answer.hits)[:limit])
 
 
 def by_number(conn: psycopg.Connection, text: str) -> Answer | None:

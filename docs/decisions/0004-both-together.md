@@ -1,6 +1,6 @@
 # ADR 0004: One list out of two
 
-**Status:** accepted, marks to follow · **Date:** 2027-01-01
+**Status:** accepted · **Date:** 2027-01-01
 
 ## Context
 
@@ -18,6 +18,24 @@ two can't be added.
    margin.
 3. **Article numbers come first.** They never reach either way.
 4. **Without the model, the shop searches by words only.** A worse result is better than none.
+
+## Results, practice half
+
+| | order | right ones | at least one | known only |
+|---|---|---|---|---|
+| By words | 72.1 | 62.3 | 85.2 | 80.2 |
+| By meaning | 72.9 | 57.7 | 82.8 | 81.2 |
+| **Both together** | **76.5** | **63.9** | **88.2** | **82.3** |
+
+The order is 4.4 ± 2.0 better than words alone, and 3.6 ± 2.0 better than meaning alone. Compared with words,
+57 searches are clearly better, 23 clearly worse, 160 about the same. One search takes 94 ms in the middle
+and 234 ms at most on a small free computer.
+
+Eight other ways to put the lists together changed the order by -0.8 to +0.3, all within their margins. By our
+rule, nothing changes. It matters that both take part, not how exactly they are added up.
+
+**Worse now:** "oriental vanity" (100 to 44) and "pedistole sink" (30 to 0). If words were already right, the
+second opinion can only disturb.
 
 ## What we learned from a weak partner
 
