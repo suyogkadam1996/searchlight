@@ -4,13 +4,16 @@ Product search for an online shop, by words and by meaning, with measured qualit
 
 Built for **OakRoom Furniture**, a fictional shop. The 42,994 products and 480 example searches are real and come from [WANDS](https://github.com/wayfair/WANDS) by Wayfair.
 
-> **In development.** Searching by words, by meaning and by both together works and is measured. Being tested: a second, more careful look at the best results.
+> **In development.** The search itself is complete. Next: the final exam with the secret searches, then a web app.
 
 ## What it does today
 
 - **Searches 42,994 products by words** in a few milliseconds, with BM25, built by hand.
 - **Searches by meaning,** with a small AI model that runs on the same computer. No search is sent to an AI company.
 - **Puts both lists together,** so one way helps where the other fails. If the model is missing, searching by words goes on.
+- **Corrects typing mistakes** ("ligth bulb"), says so, and lets the customer insist.
+- **Filters** by color, material, style, kind and rating, with the number of products next to each.
+- **Suggests while typing:** "cof" leads to "coffee table".
 - **Explains every result by words:** each word with its points.
 - **Finds exactly one product** for an article number such as `OR-09969`.
 - **Names words that no product has,** so nobody wonders why nothing fits.
@@ -38,7 +41,7 @@ pip install -r requirements.txt
 python scripts/setup_database.py     # downloads catalogue and exam (96 MB), builds the index
 python scripts/build_meanings.py     # turns every product into numbers, 10 to 25 minutes, only once
 python scripts/shop.py               # what does the shop sell?
-python scripts/search.py             # search
+python scripts/search.py             # search, for example: sofa color:gray material:leather
 python scripts/measure.py            # how good is it?
 ```
 
@@ -48,7 +51,7 @@ In Google Cloud Shell, `bash scripts/cloud_shell.sh` sets up everything, includi
 
 | Folder | What is inside |
 |---|---|
-| `searchlight/` | The program: words, catalogue, index, meaning, together, second look, search, exam |
+| `searchlight/` | The program: words, catalogue, index, meaning, together, second look, spelling, suggestions, filters, exam; `shop.py` brings it all together |
 | `scripts/` | Commands to set up, look around, search and measure |
 | `db/` | The tables |
 | `data/exam/` | The two halves of the exam, and the results |

@@ -25,7 +25,7 @@ def connect_to_shop() -> psycopg.Connection:
     """Like connect(), but the catalogue must be there already."""
     conn = connect()
     try:
-        if conn.execute("SELECT EXISTS (SELECT FROM words) AND EXISTS (SELECT FROM pg_tables WHERE tablename = 'meanings')").fetchone()[0]:
+        if conn.execute("SELECT EXISTS (SELECT FROM words) AND EXISTS (SELECT FROM pg_tables WHERE tablename = 'suggestions')").fetchone()[0]:
             return conn
     except psycopg.errors.UndefinedTable:
         pass
@@ -64,7 +64,7 @@ def load_model(**options):
     return _load(lambda: BgeSmall(folder=os.environ.get("SEARCHLIGHT_MODEL_FOLDER"), **options), "bge-small-en-v1.5", 67)
 
 
-def load_judge(model: str | None = None, size: int = 80):
+def load_judge(model: str | None = None, size: int = 150):
     """The model for the second look."""
     from searchlight.second_look import MODEL, MiniJudge
     name = model or MODEL
@@ -76,3 +76,12 @@ def need_meanings(conn, *recipes: str) -> None:
     if not all(meaning.ready(conn, recipe) for recipe in recipes or [meaning.RECIPE]):
         every = " --all" if recipes else ""
         sys.exit(f"The meanings aren't complete yet. Type: python scripts/build_meanings.py{every}")
+
+
+def open_shop(judge: bool = False):
+    """The whole shop, as the customer gets it."""
+    from searchlight import meaning
+    from searchlight.shop import Shop
+    conn = connect_to_shop()
+    model = load_model() if meaning.ready(conn) else None
+    return Shop(conn, model, load_judge() if judge and model else None)

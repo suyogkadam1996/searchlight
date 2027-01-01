@@ -6,7 +6,7 @@ import psycopg
 import pytest
 import small_shop
 
-from searchlight import catalogue, index
+from searchlight import catalogue, filters, index, spelling, suggestions
 
 
 @pytest.fixture(scope="session")
@@ -23,5 +23,6 @@ def conn(products):
     with psycopg.connect(main.rpartition("/")[0] + "/searchlight_test", autocommit=True) as conn:
         catalogue.make_tables(conn)
         catalogue.save(conn, products)
-        index.build(conn, products)
+        for part in (index, filters, spelling, suggestions):
+            part.build(conn, products)
         yield conn

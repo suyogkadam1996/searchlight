@@ -29,10 +29,14 @@ def stem(word: str) -> str:
     return word if word[0].isdigit() else _stemmer.stemWord(word)
 
 
+def plain(text: str) -> str:
+    """Small letters, no accents, simple quotes: "Décor" -> "decor"."""
+    text = text.lower().replace("’", "'").replace("”", '"').replace("″", '"')
+    # é -> e, so that "decor" finds "décor".
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
 def to_words(text: str) -> list[str]:
     """'Décor for 2 Chairs, 48\\'\\' wide' -> ['decor', '2', 'chair', '48', 'inch', 'wide']"""
-    text = text.lower().replace("’", "'").replace("”", '"').replace("″", '"')
-    text = _INCH.sub(" inch ", text).replace("'s ", " ")
-    # é -> e, so that "decor" finds "décor".
-    text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    text = _INCH.sub(" inch ", plain(text)).replace("'s ", " ")
     return [stem(word) for word in _WORD.findall(text) if word not in SMALL_WORDS]

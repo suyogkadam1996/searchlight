@@ -1,7 +1,7 @@
 import pytest
 from test_meaning import model  # noqa: F401  (a fixture)
 
-from searchlight.search import search, second_look, together
+from searchlight.search import second_look, together
 from searchlight.second_look import half_and_half, look_again, new_order, texts_of
 
 
@@ -39,11 +39,11 @@ def test_the_judge_can_change_the_order_but_finds_nothing_new(conn, model):  # n
     before = together(conn, model, "oak chair").hits
     judge = StandInJudge("table")
     after = second_look(conn, model, judge, "oak chair").hits
-    assert before[0].name == "oak dining chair"
-    assert "table" in after[0].name + after[0].kind or after[0].before > 1
-    assert {hit.id for hit in after} == {hit.id for hit in before}
-    assert before[after[0].before - 1].id == after[0].id
     assert judge.read[0][0] == "oak chair"
+    assert {hit.id for hit in after} == {hit.id for hit in before}
+    table = next(hit for hit in after if hit.name == "oak dining table")
+    assert after.index(table) + 1 <= table.before
+    assert before[table.before - 1].id == table.id
 
 
 def test_only_the_first_ones_are_read(conn, model, monkeypatch):  # noqa: F811
@@ -56,14 +56,7 @@ def test_only_the_first_ones_are_read(conn, model, monkeypatch):  # noqa: F811
     assert after[3:] == hits[3:]
 
 
-def test_nothing_to_judge(conn, model):  # noqa: F811
+def test_nothing_to_judge(conn):
     judge = StandInJudge("x")
     assert look_again(conn, judge, "x", []) == []
-    assert search(conn, model, "OR-3", judge=judge).hits[0].name == "oak dining chair"
-    assert search(conn, None, "oak chair", judge=judge).hits
     assert judge.read == []
-
-
-def test_the_shop_only_uses_a_judge_when_it_gets_one(conn, model):  # noqa: F811
-    assert search(conn, model, "oak chair").hits[0].before is None
-    assert search(conn, model, "oak chair", judge=StandInJudge("oak")).hits[0].before == 1

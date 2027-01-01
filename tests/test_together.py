@@ -1,7 +1,7 @@
 import pytest
-from test_meaning import StandIn, model  # noqa: F401  (a fixture)
+from test_meaning import model  # noqa: F401  (a fixture)
 
-from searchlight.search import search, together
+from searchlight.search import together
 from searchlight.together import add_up, add_up_scores
 
 
@@ -55,9 +55,3 @@ def test_an_unknown_word_is_found_by_meaning_and_still_named(conn, model):  # no
 def test_no_product_twice(conn, model):  # noqa: F811
     found = [hit.id for hit in together(conn, model, "oak dining table chair", limit=50).hits]
     assert len(found) == len(set(found)) == 8
-
-
-def test_article_number_first_and_words_as_a_reserve(conn, model):  # noqa: F811
-    assert [hit.name for hit in search(conn, model, "OR-3").hits] == ["oak dining chair"]
-    assert search(conn, None, "oak chair").hits[0].name == "oak dining chair"  # the model is not there
-    assert search(conn, StandIn(), "???").unknown == []

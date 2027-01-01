@@ -17,7 +17,7 @@ import psycopg
 from searchlight.meaning import MODELS, RECIPES
 from searchlight.together import add_up
 
-MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
+MODEL = "jinaai/jina-reranker-v1-turbo-en"  # the best of two, see ADR 0005
 LOOKED_AT = 30
 
 
@@ -26,7 +26,7 @@ class Judge(Protocol):
 
 
 class MiniJudge:
-    """A small model (80 MB, free) that was trained on real questions from a web search engine."""
+    """A small model (150 MB, free) that runs on our own computer."""
 
     def __init__(self, model: str = MODEL, folder: str | None = None):
         from fastembed.rerank.cross_encoder import TextCrossEncoder
@@ -62,12 +62,13 @@ def half_and_half(products: list[int], points: Sequence[float]) -> list[int]:
 
 
 def look_again(conn: psycopg.Connection, judge: Judge, question: str, hits: list) -> list:
-    """The first 30 hits in the order of the judge. The others follow as before."""
+    """The first 30 hits get a new order: half the judge's, half the old one. The others follow as before.
+    The judge only reads name and kind. That was the best of eight ways (ADR 0005)."""
     first, rest = hits[:LOOKED_AT], hits[LOOKED_AT:]
     if len(first) < 2:
         return hits
     products = [hit.id for hit in first]
     by_id = {hit.id: hit for hit in first}
-    points = judge.points(question, texts_of(conn, products))
+    points = judge.points(question, texts_of(conn, products, "name"))
     return [replace(by_id[product], before=products.index(product) + 1)
-            for product in new_order(products, points)] + rest
+            for product in half_and_half(products, points)] + rest

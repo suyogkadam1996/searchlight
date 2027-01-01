@@ -24,11 +24,13 @@ TABLES = Path(__file__).resolve().parent.parent / "db"
 class Product:
     id: int
     name: str
-    kind: str
+    kind: str                # "Accent Chairs, Dining Chairs"
+    kinds: tuple[str, ...]   # the same one by one, because some names contain a comma themselves
     department: str
     category: str
     description: str
     features: str  # only needed to build the index, not saved
+    details: str   # the same as it stands in the catalogue: "color : gray|height:39.6", for the filters
     rating: float | None
     ratings: int
 
@@ -70,10 +72,12 @@ def read(path: Path) -> Iterator[Product]:
                 id=int(row["product_id"]),
                 name=row["product_name"].strip(),
                 kind=", ".join((row["product_class"] or "").split("|")),
+                kinds=tuple(filter(None, (row["product_class"] or "").split("|"))),
                 department=category.split(" / ")[0].strip() or "Other",
                 category=category,
                 description=(row["product_description"] or "").strip(),
                 features=useful_features(row["product_features"] or ""),
+                details=row["product_features"] or "",
                 rating=float(row["average_rating"]) if row["average_rating"] else None,
                 ratings=int(float(row["rating_count"] or 0)),
             )

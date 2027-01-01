@@ -14,3 +14,9 @@ coat hanger
 bathroom organiser
 mobile holder
 washing machine liquid
+ligth bulb
+armchiar color:gray
+sofa color:gray material:leather
+table material:glass style:modern
+?cof
+?dog
