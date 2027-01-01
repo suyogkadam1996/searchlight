@@ -2,5 +2,7 @@
 psycopg[binary]==3.3.11
 # Brings a word back to its stem: "chairs" and "chair" become the same word.
 snowballstemmer==3.2.1
+# Runs the small AI model that turns a text into numbers, on our own computer.
+fastembed==0.10.1
 # Tests
 pytest==9.2.0

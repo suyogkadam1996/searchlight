@@ -5,7 +5,7 @@ import pytest
 
 from searchlight import catalogue, index
 from searchlight.index import rarity, strength
-from searchlight.search import search
+from searchlight.search import by_number, by_words as search
 
 
 def names(conn, text):
@@ -71,8 +71,9 @@ def test_a_feature_with_no_is_not_found(conn):
 
 def test_article_number_gives_exactly_this_product(conn):
     for text in ("OR-00003", "or-3", " OR3 "):
-        assert names(conn, text) == ["oak dining chair"]
-    assert names(conn, "OR-99999") == []
+        assert [hit.name for hit in by_number(conn, text).hits] == ["oak dining chair"]
+    assert by_number(conn, "OR-99999").hits == []
+    assert by_number(conn, "oak chair") is None
 
 
 @pytest.mark.parametrize("strange", ["", "???", "the", "'; DROP TABLE products; --", "%", "x" * 5000])

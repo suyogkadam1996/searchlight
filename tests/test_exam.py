@@ -49,6 +49,11 @@ def test_a_product_nobody_marked_counts_as_wrong_and_is_counted():
     assert result.order == pytest.approx(1 / math.log2(3))
 
 
+def test_known_only_skips_products_nobody_marked():
+    result = judge(question(p1=RIGHT, p2=WRONG), [*range(100, 112), 1, 2])
+    assert (result.order, result.order_known, result.unmarked) == (0, 1, 10)
+
+
 def test_no_right_product_exists():
     """Then nobody can find one. The order can still be judged if something is partly right."""
     result = judge(question(p1=PARTLY), [1])
@@ -57,7 +62,7 @@ def test_no_right_product_exists():
 
 
 def test_nothing_found():
-    assert judge(question(p1=RIGHT), []) == Result(7, 0, 0, 0, 0)
+    assert judge(question(p1=RIGHT), []) == Result(7, 0, 0, 0, 0, 0)
 
 
 @pytest.mark.parametrize("given, expected", [

@@ -32,6 +32,7 @@ _MEANING = {"Exact": RIGHT, "Partial": PARTLY, "Irrelevant": WRONG}
 # A partly right product is worth half. A product nobody marked counts as wrong, although we don't know.
 WORTH = {RIGHT: 1.0, PARTLY: 0.5, WRONG: 0.0}
 FIRST = 10  # people rarely look further than the first ten
+DEEP = 50   # enough to find ten products that somebody has marked
 
 
 def one_mark(marks: list[int]) -> int:
@@ -82,6 +83,7 @@ class Result:
     found: float | None      # recall: how many of the right products are among the first ten?
     any_right: float | None  # 1 if at least one right product is there
     unmarked: int            # products among the first ten that nobody has marked
+    order_known: float | None = None  # like order, but products nobody marked are skipped
 
 
 def _sum_by_place(worths: list[float]) -> float:
@@ -89,9 +91,11 @@ def _sum_by_place(worths: list[float]) -> float:
     return sum(worth / math.log2(place + 1) for place, worth in enumerate(worths, 1))
 
 
-def judge(question: Question, shown: list[int]) -> Result:
-    shown = shown[:FIRST]
+def judge(question: Question, answer: list[int]) -> Result:
+    """answer: product numbers, best first. Give more than ten, so that order_known can skip some."""
     marks = question.marks
+    shown = answer[:FIRST]
+    known = [WORTH[marks[product]] for product in answer if product in marks][:FIRST]
     worths = [WORTH[marks.get(product, WRONG)] for product in shown]
     # The best possible answer: all right products first, then the partly right ones.
     best = _sum_by_place(sorted((WORTH[mark] for mark in marks.values()), reverse=True)[:FIRST])
@@ -104,6 +108,7 @@ def judge(question: Question, shown: list[int]) -> Result:
         found=hits / min(FIRST, right) if right else None,
         any_right=float(hits > 0) if right else None,
         unmarked=sum(product not in marks for product in shown),
+        order_known=_sum_by_place(known) / best if best else None,
     )
 
 

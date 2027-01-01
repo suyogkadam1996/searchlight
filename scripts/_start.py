@@ -1,5 +1,6 @@
 """Shared by the scripts: find the project, connect to the database."""
 
+import contextlib
 import os
 import sys
 from pathlib import Path
@@ -7,6 +8,9 @@ from pathlib import Path
 import psycopg
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+# The model's library talks a lot about downloads; only real problems are interesting.
+os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+os.environ.setdefault("HF_HUB_VERBOSITY", "error")
 
 
 def connect() -> psycopg.Connection:
@@ -21,8 +25,40 @@ def connect_to_shop() -> psycopg.Connection:
     """Like connect(), but the catalogue must be there already."""
     conn = connect()
     try:
-        if conn.execute("SELECT EXISTS (SELECT FROM words)").fetchone()[0]:
+        if conn.execute("SELECT EXISTS (SELECT FROM words) AND EXISTS (SELECT FROM pg_tables WHERE tablename = 'meanings')").fetchone()[0]:
             return conn
     except psycopg.errors.UndefinedTable:
         pass
-    sys.exit("The shop is still empty. Type: python scripts/setup_database.py")
+    sys.exit("The shop isn't ready yet. Type: python scripts/setup_database.py")
+
+
+@contextlib.contextmanager
+def _quiet():
+    """The library below the model prints harmless warnings about the hardware, past Python."""
+    sys.stderr.flush()
+    normal, nowhere = os.dup(2), os.open(os.devnull, os.O_WRONLY)
+    try:
+        os.dup2(nowhere, 2)
+        yield
+    finally:
+        os.dup2(normal, 2)
+        os.close(normal)
+        os.close(nowhere)
+
+
+def load_model(**options):
+    """The model that turns texts into numbers."""
+    from searchlight.meaning import MODELS, BgeSmall
+    if not any(MODELS.rglob("*.onnx")):
+        print("Downloading the model (67 MB), only this first time ...", flush=True)
+    try:
+        with _quiet():
+            return BgeSmall(folder=os.environ.get("SEARCHLIGHT_MODEL_FOLDER"), **options)
+    except Exception as problem:  # the library raises many different kinds
+        sys.exit(f"The model can't be loaded: {problem}\nIs the internet working? Try again in a minute.")
+
+
+def need_meanings(conn, *recipes: str) -> None:
+    from searchlight import meaning
+    if not all(meaning.ready(conn, recipe) for recipe in recipes or [meaning.RECIPE]):
+        sys.exit("The meanings aren't complete yet. Type: python scripts/build_meanings.py")

@@ -1,10 +1,11 @@
-"""Search by words."""
+"""Search by words, and by meaning."""
 
 import re
 from dataclasses import dataclass, field
 
 import psycopg
 
+from searchlight.meaning import RECIPE, Model, as_text
 from searchlight.words import to_words
 
 # The shop's own article number: OR-00123
@@ -31,12 +32,15 @@ class Answer:
     unknown: list[str] = field(default_factory=list)   # words that are in no product at all
 
 
-def search(conn: psycopg.Connection, text: str, limit: int = 10) -> Answer:
-    # Somebody who types an article number wants exactly this product, not a similar one.
-    if number := _NUMBER.fullmatch(text):
-        row = conn.execute("SELECT id, name, kind FROM products WHERE id = %s", (int(number[1]),)).fetchone()
-        return Answer([Hit(*row, score=0, why={})], 1) if row else Answer()
-    return by_words(conn, text, limit)
+def by_number(conn: psycopg.Connection, text: str) -> Answer | None:
+    """Somebody who types an article number wants exactly this product, not a similar one.
+
+    None = this is no article number, so search.
+    """
+    if not (number := _NUMBER.fullmatch(text)):
+        return None
+    row = conn.execute("SELECT id, name, kind FROM products WHERE id = %s", (int(number[1]),)).fetchone()
+    return Answer([Hit(*row, score=0, why={})], 1) if row else Answer()
 
 
 def by_words(conn: psycopg.Connection, text: str, limit: int = 10) -> Answer:
@@ -68,6 +72,27 @@ def by_words(conn: psycopg.Connection, text: str, limit: int = 10) -> Answer:
         found=rows[0][5] if rows else 0,
         unknown=[typed.get(word, word) for word in words if word not in known],
     )
+
+
+def by_meaning(conn: psycopg.Connection, model: Model, text: str, limit: int = 10, recipe: str = RECIPE) -> Answer:
+    """Turn the search into numbers, and show the products with the most similar numbers.
+
+    There is always a result, because something is always the most similar. The score goes from
+    0 (nothing in common) to 1 (the same).
+    """
+    if not text.strip():
+        return Answer()
+    # <=> is the distance between two meanings. All 43,000 are compared, so none is missed (ADR 0003).
+    rows = conn.execute("""
+        WITH nearest AS (
+            SELECT product, meaning <=> %(question)s::halfvec AS distance
+            FROM meanings WHERE recipe = %(recipe)s
+            ORDER BY distance, product LIMIT %(limit)s)
+        SELECT id, name, kind, 1 - distance
+        FROM nearest JOIN products ON id = product
+        ORDER BY distance, id""",
+        {"question": as_text(model.question(text)), "recipe": recipe, "limit": limit}).fetchall()
+    return Answer([Hit(*row, why={}) for row in rows], len(rows))
 
 
 def every_word(conn: psycopg.Connection, text: str, limit: int = 10) -> Answer:
