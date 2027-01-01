@@ -1,6 +1,6 @@
 # ADR 0005: A second look at the best results
 
-**Status:** switched off, one more test in the final exam · **Date:** 2027-01-01
+**Status:** rejected after the final exam · **Date:** 2027-01-01
 
 ## Context
 
@@ -38,6 +38,10 @@ to do with the best of eight tries, which can win by luck, and it forgot "at lea
 falls from 88.2 to 85.7. Changing a rule after seeing the results is dangerous, so this version gets a fair
 chance: it is tested once more, alone, with the secret searches of the final exam. Written down now: it is
 switched on if there the order is better by more than its margin and "at least one" is not lower.
+
+**Final exam, 240 new searches:** order +1.0 ± 1.1, at least one 90.3 as before, 422 ms instead of 92. The
+gain is within the margin, so the judge stays off. On the practice searches it had been +1.7 ± 1.3: part of
+that was luck, as the best of eight tries.
 
 ## Why it may fail
 

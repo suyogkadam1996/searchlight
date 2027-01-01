@@ -8,6 +8,8 @@ fastembed==0.10.1
 fastapi==0.168.5
 uvicorn==0.58.0
 psycopg-pool==3.3.4
+# The web app.
+streamlit==1.69.0
 # Tests
 httpx==0.29.0
 pytest==9.2.0

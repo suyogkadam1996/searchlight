@@ -1,6 +1,6 @@
 # ADR 0007: The final exam, and a door for other programs
 
-**Status:** accepted, written before the exam was taken · **Date:** 2027-01-01
+**Status:** accepted; everything above "Result" was written before the exam · **Date:** 2027-01-01
 
 ## The final exam
 
@@ -21,6 +21,23 @@ search has adapted to them a little. Only searches it has never seen can tell ho
 **What we expect:** the first goal may be missed. On the practice searches, the shop was 3.9 points better,
 not 5. And the secret half is probably easier for the search by words, because the 98 searches we had read
 before the split, most of them too hard for a simple search, are all in the practice half (ADR 0002).
+
+### Result
+
+| | order | right ones | at least one | known only | time |
+|---|---|---|---|---|---|
+| Simple | 37.6 | 50.1 | 79.5 | 49.7 | 21 ms |
+| By words (BM25) | 75.3 | 71.5 | 89.2 | 85.2 | 30 ms |
+| **The shop** | **79.8** | **72.4** | **90.3** | **87.2** | **92 ms** |
+| The shop, with the judge | 80.8 | 71.4 | 90.3 | 86.6 | 422 ms |
+
+- **Goal 1 missed, narrowly:** 4.5 ± 1.7 instead of 5. The gain is real, and close to the 3.9 of the practice
+  searches, so we had not fooled ourselves while practising.
+- **Goal 2 reached, narrowly:** 90.3. But words alone already had 89.2, and the difference (1.1 ± 2.7) may be
+  luck. What we surely gained is the better order.
+- Clearly better in 48 searches, clearly worse in 14, about the same in 177.
+- **Where it lost:** "regner power loom red" and "antique brass faucet" showed a right product by words, and none
+  in the shop. Names and exact properties are still the weak side of the meaning.
 
 ## The door for other programs (API)
 
